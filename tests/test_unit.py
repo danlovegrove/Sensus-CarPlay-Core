@@ -25,7 +25,7 @@ STORIES += ["secondword", "othernone_30"]
 STORIES += ["burst"]
 STORIES += ["unasked", "unaskedfirst", "unaskedquick", "unaskedtile", "unaskedopen", "unaskedlate", "unaskedbusy", "unaskedleft", "unaskedagain", "unaskedthere", "unaskedaway", "unaskedown", "unaskedshut", "unaskedshutold", "unaskedshutown", "unaskedloan", "unaskedmore", "unaskedend", "unaskedendlarge", "waitsasked", "waitsleft", "adapterfirst", "cableonly"]
 STORIES += ["freed", "freed_30", "fewslots"]
-STORIES += [s + unit for s in ["readonce", "readlater", "maproomonce", "maproompictures", "maproomnever", "crashsize", "crashalive", "crashearly"] for unit in ("", "_30")]
+STORIES += [s + unit for s in ["readonce", "readlater", "maproomonce", "maproompictures", "maproomnever", "crashsize", "crashalive", "crashearly", "crashcall", "callleft", "callslow"] for unit in ("", "_30")]
 STORIES += [s + "_30" for s in ("older", "map", "maplook", "maplooklive", "mapthreads", "mapother", "mapdown", "maptries", "mapflaps", "mapback", "mapwrong", "mapdeaf", "mapended", "mapbroken", "mapslow", "maptaken", "mapover", "mapforced", "mapnospare", "mapneeds", "mapneedsdrawn", "mapdriver", "plane", "small", "menu", "jam", "playerless", "lateend", "silent", "nothing", "gone", "stale", "other", "wrongplaces", "closed", "refused", "back", "busy", "leave", "own", "faster", "clock", "swipes", "broken", "early", "again",
                                 "rival", "connecting", "swapped", "secondchance", "nextphone", "away", "strange", "handed", "nolist", "toolate", "slow", "race", "race2", "covered", "coveredlong", "camerareplug", "camerareplugsoon", "camerareplugafter", "camerareplughome", "camerareplugend", "camerareplugcall", "camerareplugmoment", "camerastream", "camerarace", "cameratwice", "camerafirst", "reverse", "reverse_call", "reverse_short", "reverse_end", "reverse_late", "reverse_twice", "reverse_left", "reverse_cross", "reverse_pending", "owner2", "reverse_gap", "reverse_jam", "reverse_popup", "camerahomesees", "camerahome", "camerahomeback", "camerahomecall", "camerahomeend", "camerahomeother", "camerahomeunplug", "saysno", "notjoined", "nokey", "opening", "twice", "notmade", "queuelock",
                                 "rejoin", "rejoinpause", "rejoinsilent", "rejoinmutekept", "rejoinagain", "rejoinagain2", "rejoinagain3", "rejoinagain4", "rejoinagain5", "rejoinagain6", "rejoinagain7", "rejoincall", "rejoinlost", "rejoinself", "rejoinpulled", "rejoinend", "rejoinyank", "rejoinlate", "rejoinjam", "rejointired", "rejoinmark", "rejoinmend", "rejoinmend2", "stillfull", "notfull", "beginjam", "beginlost", "crossed", "rejoincamera", "rejoinpending", "rejoincovered", "rejoinring", "rejoinonce", "rejoinoff", "rejoinother", "otherphone", "rejoinendjam",
@@ -3051,6 +3051,34 @@ def crashearly():
     check("and writes nothing there", not Car.written, Car.written)
 
 
+def crashcall():
+    """a thread of the app's breaks off while another is in a call to DiPO.exe, which then waits for the second signal without a limit. DiPO.exe is busy, so its answer takes 1.5 s: longer than all else that a crash waits for"""
+    connected(); Car.busy = now + 1500; press(2, 1)
+    for _ in range(3000):
+        if u32(Car.QUEUE + 16): break
+        advance(1)
+    check("the app is in a call", u32(Car.QUEUE + 16) in (1, 2, 4), u32(Car.QUEUE + 16)); check("it crashes", crash()); goes(by_force=True); advance(3000)
+    check("DiPO.exe is not left waiting", not Car.waits and u32(Car.QUEUE + 16) == 0, (Car.waits, u32(Car.QUEUE + 16)))
+
+
+def callleft():
+    """the app was ended by force between DiPO.exe's answer and the second signal, and is started again"""
+    def left(): w32(Car.QUEUE + 16, 4); Car.waits = True; Car.signalled = False
+    start(left); place(4); advance(2000)
+    check("DiPO.exe is let go", not Car.waits and u32(Car.QUEUE + 16) == 0, (Car.waits, u32(Car.QUEUE + 16)))
+    Car.connect(); advance(1200); live()
+
+
+def callslow():
+    """a call of the menu's that takes long is the menu's to end"""
+    seen = []
+    def ends(): seen.append((u32(Car.QUEUE + 16), Car.signalled)); w32(Car.QUEUE + 16, 0); Car.signalled = True
+    def begins(): w32(Car.QUEUE + 16, 4); Car.waits = True; Car.signalled = False; soon_done.append((now + 2000, ends))
+    start(begins); place(4); advance(1500)
+    check("it is left alone", seen == [(4, False)], seen)
+    Car.connect(); advance(1200); live()
+
+
 def goes(by_force=False):
     """this app goes, and its threads with it. What it has put into DiPO.exe stays, and so does the thread there that reads the map's stream"""
     global came, updates
@@ -3740,5 +3768,5 @@ broken = [hex(a) for a, n in sizes.items() if bytes(uc.mem_read(a + n, 16)) != b
 check("no write behind a block of memory", not broken, broken)
 errors = [x for x in the_log().splitlines() if "ERROR" in x or " there is no " in x]
 if VERBOSE: print(the_log())
-check("no errors in the log but those expected", STORY in ("crashsize", "crashalive", "crashearly", "maproomnever", "readonce", "readlater", "unaskedbusy", "unaskedmore", "ownbusy", "ownturn", "ownback", "ownend", "adapteralways", "drawncut", "drawnturn", "drawnpile", "drawnfails", "mapslow", "mapwrong", "mapdeaf", "mapother", "mapdown", "maptries", "mapdriver", "sharedown", "sharetwice", "directstart", "broken", "silent", "busy", "lastcall", "secondchance", "nothing", "gone", "stale", "other", "othernone", "wrongplaces", "pinchother", "closed", "refused", "race", "race2", "toolate", "slow", "strange", "nolist", "notjoined", "nokey", "camerafirst", "covered", "notmade", "reverse_late", "rejoinpending", "rejoinsilent", "rejoinmutekept", "rejoinendjam", "rejoinlost", "rejointired", "rejoinmend", "rejoinmend2", "reverse_jam", "rejoinjam", "beginjam", "beginlost", "crossed") or CASE == "map_new" or not errors, errors)
+check("no errors in the log but those expected", STORY in ("crashcall", "callleft", "crashsize", "crashalive", "crashearly", "maproomnever", "readonce", "readlater", "unaskedbusy", "unaskedmore", "ownbusy", "ownturn", "ownback", "ownend", "adapteralways", "drawncut", "drawnturn", "drawnpile", "drawnfails", "mapslow", "mapwrong", "mapdeaf", "mapother", "mapdown", "maptries", "mapdriver", "sharedown", "sharetwice", "directstart", "broken", "silent", "busy", "lastcall", "secondchance", "nothing", "gone", "stale", "other", "othernone", "wrongplaces", "pinchother", "closed", "refused", "race", "race2", "toolate", "slow", "strange", "nolist", "notjoined", "nokey", "camerafirst", "covered", "notmade", "reverse_late", "rejoinpending", "rejoinsilent", "rejoinmutekept", "rejoinendjam", "rejoinlost", "rejointired", "rejoinmend", "rejoinmend2", "reverse_jam", "rejoinjam", "beginjam", "beginlost", "crossed") or CASE == "map_new" or not errors, errors)
 sys.exit(1 if fails else 0)

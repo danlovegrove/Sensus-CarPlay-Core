@@ -3,6 +3,7 @@
  * From SensusMirror. If the app gives a name for it, the lines also go to the folder that all apps share (ihu/applog.h), where a log collector finds them. */
 #include "internal.h"
 #include "../ihu/applog.h"
+#include "menu.h"
 #include "size.h"
 
 #define ROOM (512 * 1024u)
@@ -93,7 +94,7 @@ static LONG on_crash(void **info)
   int ends = code >> 30 == 3 && code != 0xE06D7363;    /* not a C++ throw, which is caught */
   if (ends) display_crashed();                         /* first of all: the driver display is the car's again */
   say_crash(info);
-  if (ends) size_crashed();                            /* and what the next iPhone is told: this may wait for the log */
+  if (ends) { size_crashed(); menu_crashed(); }        /* and what the next iPhone is told, and DiPO.exe is not left waiting: these may take a moment */
   return 0;                                            /* EXCEPTION_CONTINUE_SEARCH */
 }
 

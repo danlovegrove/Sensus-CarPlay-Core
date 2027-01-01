@@ -18,6 +18,7 @@
 #include "adapter.h"
 #include "marks.h"
 #include "both.h"
+#include "menu.h"
 #include "page.h"
 #include "ring.h"
 #include "size.h"
@@ -412,6 +413,7 @@ STEP int run(const picture_way *way, const rejoin_way *again, u32 start)
     if (turn_phase && way->under) place_under();
     int wakes = adapter_wakes;
     if (!look_there(way, again, now, wakes, &once_more)) return 0;
+    if (menu_left) menu_free_left(now);
     map_beat(now, (int)dipo.session);
     if (pinch_wakes) pinch_beat(now, (int)dipo.session);
     if (wakes > 1 && looked != now) adapter_beat(now, 0, carplay_where && wants);      /* else it was done with the look */

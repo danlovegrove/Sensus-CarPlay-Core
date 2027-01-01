@@ -82,6 +82,9 @@ How many pictures really come is up to the iPhone.
 The iPhone sends video only while CarPlay is on the screen. The menu says so with a call through shared memory
 (`UI_FUNCDB_QUEUE_FUNCTION_nn`, a lock and two events), and `menu_say()` makes the same call. After its answer `DiPO.exe` waits for the first
 event once more, **without a limit**. Whoever makes this call has to set that event again, or the car has no CarPlay any more until it restarts.
+So when a thread of the app's crashes, the app does not end before such a call is over (`menu_crashed()`). And if an app was ended by force in the middle of one, the next start finds an answer that nobody has taken for two seconds,
+and lets `DiPO.exe` go (`menu_free_left()`). Only shown in the emulator.
+
 After a crash the next iPhone gets the car's own size (`size_crashed()`), as the car's own CarPlay cannot show the large one. If the app goes on after all, it is the large one again three seconds later. An app that is ended by force
 cannot do that: then the large size stays until the app is started again, or the head unit. Only shown in the emulator.
 
