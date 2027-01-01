@@ -49,6 +49,8 @@ typedef char counters_check[__builtin_offsetof(inside, sealed) - __builtin_offse
 static int ready(u32 now)
 {
   static u32 room_in;                                  /* the one that has room for the pictures already */
+  static u32 none_at;
+  static int none;                                     /* so often in a row there was no memory */
   int r = !dipo_map ? INTO_OTHER : into_ready(now);
   if (r == INTO_OTHER || (r > 0 && !into_has_map)) return DIM_OTHER;
   if (r <= 0) return r ? DIM_CLOSED : 0;
@@ -56,11 +58,20 @@ static int ready(u32 now)
   if (room_in == there) return 1;
   u32 room = 0;
   if (!dipo_peek(AT(room), &room, 4)) return 0;
+  if (!room && none && now - none_at < into_pause(none)) return 0;
   if (!room) {                                         /* 1.5 MB, so not before it is wanted */
     inside *p = ihu_alloc(sizeof *p);
     u32 first = __builtin_offsetof(inside, width), bytes = __builtin_offsetof(inside, room) - first, texts = __builtin_offsetof(inside, key_url), text_bytes = __builtin_offsetof(inside, on) - texts;
-    u32 at = into_room(INSIDE_ROOM + INSIDE_RING), ring = at + INSIDE_ROOM;
-    if (!p || !at) { LOGE("[map] no memory in DiPO.exe, error %u", GetLastError()); if (p) ihu_free(p); return DIM_CLOSED; }
+    u32 at = p ? into_room(INSIDE_ROOM + INSIDE_RING) : 0, ring = at + INSIDE_ROOM;
+    if (!at) {
+      LOG("[map] no memory in DiPO.exe, error %u", GetLastError());
+      if (p) ihu_free(p);
+      none_at = now;
+      if (++none < INTO_TRIES) return 0;
+      none = 0;
+      return DIM_CLOSED;
+    }
+    none = 0;
     p->width = MAP_W; p->height = MAP_H; p->fps = asked_rate();
     look_size(&p->wide_mm, p->safe);
     fmt(p->key_url, sizeof p->key_url, "initialURL"); fmt(p->key_features, sizeof p->key_features, "enabledFeatures"); fmt(p->alt, sizeof p->alt, "altScreen");
@@ -351,6 +362,7 @@ static int follow(u32 now)                             /* IDLE -> FOLLOWED. 0: n
 {
   if (!there) {
     int r = ready(now);
+    if (r <= 0) there = 0;                             /* it may be in DiPO.exe already, but without room for the pictures */
     if (r < 0) give_up(r);
     if (r <= 0) return 0;
     told = (u32)dim_rate;
