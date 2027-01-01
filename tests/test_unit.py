@@ -33,6 +33,7 @@ STORIES += [s + "_30" for s in ("older", "map", "maplook", "maplooklive", "mapth
                                 "adapter", "adaptersoon", "adapterlate", "adapterterms", "adaptertwice", "adapternever", "adapteralways", "adaptercamera", "adaptercall", "adaptercovered", "adaptermenu", "adapterend", "adapterpulled", "adapterhome", "adapterleft", "adapterstop", "adapterstopgo", "adapterslow", "adapternew", "adapterseen")] + ["race", "race2"]
 STORIES += [s + unit for s in ("ownpage", "ownaway", "ownaside", "ownbusy", "ownasked", "owntile", "ownopen", "ownstale", "ownlast", "owndown", "ownturn") for unit in ("", "_30")]
 STORIES += ["ownback", "ownend"]
+STORIES += ["mapburst", "mapburst_new"]
 if "--shard" in sys.argv:                                                     # 2/6: only the second sixth of them, for several PCs at once
     i = sys.argv.index("--shard"); at, of = map(int, sys.argv[i + 1].split("/")); del sys.argv[i:i + 2]
     if not 1 <= at <= of: sys.exit("--shard is like 2/6")
@@ -1306,7 +1307,7 @@ def start(before=lambda: None, arguments=""):
     global gui, layout
     os.makedirs(real("\\HDD7\\Qt"));
     for old in ("SD2#APL#DiPO.exe", "programs.txt", "copy-0001.log"): put(HOME + "data\\out\\" + old, b"old")
-    if STORY.startswith(("unasked", "waits")): put(HOME + "data\\adapter")      # an adapter has been in this car before
+    if STORY.startswith(("unasked", "waits", "mapburst")): put(HOME + "data\\adapter")      # an adapter has been in this car before
     layout = (8, 320, 748, 576, 8, 499, 3)
     cmd = alloc(256 + 2 * len(arguments)); wput(cmd, '0x00000004 %s "" "" 0:3:1:0:0x0a:2' % APP_ID + arguments)
     Car.begin(); before()
@@ -2947,6 +2948,22 @@ def unaskedloan():
         for first, wait, last in ((0, 3000, 3), (0, 3000, 6), (1, 2500, 3), (4, 2500, 6), (0, 250, 3), (2, 2500, 6)):
             Car.menu(first); advance(wait); Car.menu(last); name = "%d, then %d, and it takes the screen again after %d ms" % (first, last, after); advance(3500)
             is_quiet(name); check(name + ": the picture is there", props["live"] == 2 and Car.stream and tap(), (who_has(), Car.says[-4:])); Car.menu(Car.OTHER); advance(1500)
+
+
+def unasked_map():
+    """an adapter for CarPlay without a cable that passes the map on, shown in full view with the map on the driver display"""
+    map_on(30); advance(1200); live(); check("the map is there", until(lambda: props["dim"] == 5, 3000), props); advance(2000)
+    Dim.alive = False; pulled(); Dim.server(); advance(200); Dim.connect(); Car.unasked(); page_asks(); comes("an adapter")
+    check("with the map", until(lambda: props["dim"] == 5 and Dim.on_ours(), 6000), props); advance(4000); Car.insists = 520
+def both_there(): return now_is("dim", "live") == (5, 2) and Dim.on_ours()
+
+
+def mapburst():
+    """an adapter lets go of the screen and takes it again, with all the pictures that it has kept meanwhile, while the map is there"""
+    unasked_map(); Car.kept, Car.heavy, Decoder.delay = 61, 3, 5
+    for i in range(5):
+        name = "time %d" % (i + 1); lets_go(484); advance(1500); is_quiet(name); check(name + ": the picture is there again, and none is lost", props["live"] == 2 and Car.stream and Car.lost == 0 and "a picture is lost" not in the_log(), (props, Car.lost))
+        check(name + ": the map stays", both_there() and "falls behind" not in the_log(), (props, the_log()[-500:])); check(name + ": or comes back by itself", until(both_there, 16000), props); advance(2000)
 
 
 def unaskedmore():
