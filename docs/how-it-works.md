@@ -293,6 +293,9 @@ The log says every five seconds how many pictures of the map came and were drawn
 how and when (`[map] its connection ended at ...`): the iPhone has closed it, the network has an error (10054: it was broken off; 10053: given up; 10050 to 10052:
 the network is gone; 10060: nothing came any more), or we closed it, and why. The time is the log's own, to compare with when the middle screen's stream was over.
 
+When the camera or a call gives the screen back, about a second of pictures comes at once. So the map is not taken away for waiting pictures until six seconds after that: three in which the
+page is told that the loan is past (`carplay_lent`), and the three that a picture always gets when it begins. Tried in an XC60 of 2019 with an IHU 3.2, before this was brought up to date.
+
 The `DiPO.exe` `0F5D5C05` has the same `DipoClient.dll` as `4971FD1F`, byte for byte, and leads to it from the same place: `car_places.ui` is the entry of
 `dipo_command_request_ui` in the program's table of imports, `0xBF124` in both. Read in the files; the map has not been tried in a car with that build.
 
