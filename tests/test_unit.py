@@ -25,7 +25,7 @@ STORIES += ["secondword", "othernone_30"]
 STORIES += ["burst"]
 STORIES += ["unasked", "unaskedfirst", "unaskedquick", "unaskedtile", "unaskedopen", "unaskedlate", "unaskedbusy", "unaskedleft", "unaskedagain", "unaskedthere", "unaskedaway", "unaskedown", "unaskedshut", "unaskedshutold", "unaskedshutown", "unaskedloan", "unaskedmore", "unaskedend", "unaskedendlarge", "waitsasked", "waitsleft", "adapterfirst", "cableonly"]
 STORIES += ["freed", "freed_30", "fewslots"]
-STORIES += [s + unit for s in ["readonce", "readlater", "maproomonce", "maproompictures", "maproomnever"] for unit in ("", "_30")]
+STORIES += [s + unit for s in ["readonce", "readlater", "maproomonce", "maproompictures", "maproomnever", "crashsize", "crashalive", "crashearly"] for unit in ("", "_30")]
 STORIES += [s + "_30" for s in ("older", "map", "maplook", "maplooklive", "mapthreads", "mapother", "mapdown", "maptries", "mapflaps", "mapback", "mapwrong", "mapdeaf", "mapended", "mapbroken", "mapslow", "maptaken", "mapover", "mapforced", "mapnospare", "mapneeds", "mapneedsdrawn", "mapdriver", "plane", "small", "menu", "jam", "playerless", "lateend", "silent", "nothing", "gone", "stale", "other", "wrongplaces", "closed", "refused", "back", "busy", "leave", "own", "faster", "clock", "swipes", "broken", "early", "again",
                                 "rival", "connecting", "swapped", "secondchance", "nextphone", "away", "strange", "handed", "nolist", "toolate", "slow", "race", "race2", "covered", "coveredlong", "camerareplug", "camerareplugsoon", "camerareplugafter", "camerareplughome", "camerareplugend", "camerareplugcall", "camerareplugmoment", "camerastream", "camerarace", "cameratwice", "camerafirst", "reverse", "reverse_call", "reverse_short", "reverse_end", "reverse_late", "reverse_twice", "reverse_left", "reverse_cross", "reverse_pending", "owner2", "reverse_gap", "reverse_jam", "reverse_popup", "camerahomesees", "camerahome", "camerahomeback", "camerahomecall", "camerahomeend", "camerahomeother", "camerahomeunplug", "saysno", "notjoined", "nokey", "opening", "twice", "notmade", "queuelock",
                                 "rejoin", "rejoinpause", "rejoinsilent", "rejoinmutekept", "rejoinagain", "rejoinagain2", "rejoinagain3", "rejoinagain4", "rejoinagain5", "rejoinagain6", "rejoinagain7", "rejoincall", "rejoinlost", "rejoinself", "rejoinpulled", "rejoinend", "rejoinyank", "rejoinlate", "rejoinjam", "rejointired", "rejoinmark", "rejoinmend", "rejoinmend2", "stillfull", "notfull", "beginjam", "beginlost", "crossed", "rejoincamera", "rejoinpending", "rejoincovered", "rejoinring", "rejoinonce", "rejoinoff", "rejoinother", "otherphone", "rejoinendjam",
@@ -396,7 +396,9 @@ def on_call(_uc, at, _size, _):
         wput(arg(0), out); r = len(out)
     # programs and libraries
     elif n == "CreateThread": r = handle("thread"); events[r] = False; born.append((arg(2), arg(3), r)); arg(5) and w32(arg(5), 0x500)
-    elif n in ("CeSetThreadPriority", "AddVectoredExceptionHandler"): r = 1
+    elif n in ("CeSetThreadPriority", "AddVectoredExceptionHandler"):
+        r = 1
+        if n[0] == "A": FAULT["handler"] = arg(1)
     elif n == "LoadLibraryW": r = handle(wstr(arg(0)))
     elif n == "GetProcAddressW": r = stub(wstr(arg(1)))
     elif n == "??_FIPI_ExternalInterface@@QAAXXZ": uc.mem_write(arg(0), b"\1" * 0x600); Car.interface = arg(0)
@@ -555,7 +557,7 @@ def settings(w, h):
 QML = open(os.path.join(PKG, "qml", "main.qml"), "rb").read()
 
 
-FAULT = {"reads": 0, "until": 0, "room": (), "asked": 0}      # what fails: so many reads of DiPO.exe's memory, or all until then; which requests for memory in it, counted from 1
+FAULT = {"reads": 0, "until": 0, "room": (), "asked": 0, "handler": 0}      # what fails: so many reads of DiPO.exe's memory, or all until then; which requests for memory in it, counted from 1
 class Car:
     SUM, PLACES = (0x08B3C81F if STORY == "older" else 0xD9E75D0D, [0xBBA60, 0xC9150, 0xC9154, 0xC915C, 0xC916C, 0xC9170, 0xC917D, 0xC9180, 0xC91B1]) if OLD else (0x0F5D5C05, [0xC2ACC, 0xD037C, 0xD0380, 0xD0388, 0xD0398, 0xD039C, 0xD03A9, 0xD03AC, 0xD03DD]) if NEW else (0x4971FD1F, [0xC2ADC, 0xD038C, 0xD0390, 0xD0398, 0xD03A8, 0xD03AC, 0xD03B9, 0xD03BC, 0xD03ED])
     STATUS, AT_CLIENT, SESSION, ASK_KIND, AT_SCREEN, AT_INPUT, ASK, ASK_NOT, STREAM = PLACES
@@ -3018,6 +3020,37 @@ def maproomnever():
     Car.connect(); advance(1200); live()
 
 
+def crash():
+    """a thread of the app's breaks off, and what the app has for that is called on it, before the unit ends the program"""
+    info, record, context = alloc(8), alloc(80), alloc(80)
+    uc.mem_write(record, bytes(80)); uc.mem_write(context, bytes(80)); w32(record, 0xC0000005); w32(info, record, context)
+    t = Thread(FAULT["handler"], (info,), "crash"); threads.append(t); end = now + 6000
+    while t in threads and now < end: advance(1)                             # the unit ends the program right after that
+    return t not in threads
+
+
+def crashsize():
+    """the app crashes in full view. The iPhone is unplugged and connected again, and the car's own CarPlay is opened"""
+    connected(); live(); advance(1000)
+    check("it crashes", crash() and "[crash] code c0000005" in the_log()); goes(by_force=True); Car.unplug(); advance(1500)
+    check("the next iPhone is told the car's own size", told() == Car.UNIT[:4], told())
+    Car.connect(); advance(1500); Car.menu(3); advance(4000)
+    check("and the car's own CarPlay shows it", Car.player in ("waits", "reads") and Car.played > 50 and Car.size == Car.UNIT[:2] and picture_size() == Car.UNIT, (Car.player, Car.played, Car.size))
+
+
+def crashalive():
+    """something in the app breaks off and is caught, so the app goes on"""
+    connected(); live(); advance(1000); crash(); advance(8000)
+    check("the app is still there: the next iPhone gets the full size", now_is("size", "live") == (2, 2) and told() == Car.OURS[:4] and picture_size() == Car.OURS, (props, told(), picture_size()))
+    goes(by_force=True)
+
+
+def crashearly():
+    """it crashes where DiPO.exe is out of reach, and nothing was changed"""
+    FAULT["until"] = NEVER; start(); place(4); advance(1000); check("it crashes", crash())
+    check("and writes nothing there", not Car.written, Car.written)
+
+
 def goes(by_force=False):
     """this app goes, and its threads with it. What it has put into DiPO.exe stays, and so does the thread there that reads the map's stream"""
     global came, updates
@@ -3707,5 +3740,5 @@ broken = [hex(a) for a, n in sizes.items() if bytes(uc.mem_read(a + n, 16)) != b
 check("no write behind a block of memory", not broken, broken)
 errors = [x for x in the_log().splitlines() if "ERROR" in x or " there is no " in x]
 if VERBOSE: print(the_log())
-check("no errors in the log but those expected", STORY in ("maproomnever", "readonce", "readlater", "unaskedbusy", "unaskedmore", "ownbusy", "ownturn", "ownback", "ownend", "adapteralways", "drawncut", "drawnturn", "drawnpile", "drawnfails", "mapslow", "mapwrong", "mapdeaf", "mapother", "mapdown", "maptries", "mapdriver", "sharedown", "sharetwice", "directstart", "broken", "silent", "busy", "lastcall", "secondchance", "nothing", "gone", "stale", "other", "othernone", "wrongplaces", "pinchother", "closed", "refused", "race", "race2", "toolate", "slow", "strange", "nolist", "notjoined", "nokey", "camerafirst", "covered", "notmade", "reverse_late", "rejoinpending", "rejoinsilent", "rejoinmutekept", "rejoinendjam", "rejoinlost", "rejointired", "rejoinmend", "rejoinmend2", "reverse_jam", "rejoinjam", "beginjam", "beginlost", "crossed") or CASE == "map_new" or not errors, errors)
+check("no errors in the log but those expected", STORY in ("crashsize", "crashalive", "crashearly", "maproomnever", "readonce", "readlater", "unaskedbusy", "unaskedmore", "ownbusy", "ownturn", "ownback", "ownend", "adapteralways", "drawncut", "drawnturn", "drawnpile", "drawnfails", "mapslow", "mapwrong", "mapdeaf", "mapother", "mapdown", "maptries", "mapdriver", "sharedown", "sharetwice", "directstart", "broken", "silent", "busy", "lastcall", "secondchance", "nothing", "gone", "stale", "other", "othernone", "wrongplaces", "pinchother", "closed", "refused", "race", "race2", "toolate", "slow", "strange", "nolist", "notjoined", "nokey", "camerafirst", "covered", "notmade", "reverse_late", "rejoinpending", "rejoinsilent", "rejoinmutekept", "rejoinendjam", "rejoinlost", "rejointired", "rejoinmend", "rejoinmend2", "reverse_jam", "rejoinjam", "beginjam", "beginlost", "crossed") or CASE == "map_new" or not errors, errors)
 sys.exit(1 if fails else 0)
